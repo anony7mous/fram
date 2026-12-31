@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forex Setup Scanner</title>
+<meta name="description" content="Describe a chart setup and scan forex pairs for ones forming it right now.">
+<style>
+  :root {
+    --bg: #0a0d12;
+    --panel: #10151c;
+    --panel-2: #151b24;
+    --border: #232c39;
+    --text: #e8ebf0;
+    --muted: #8893a3;
+    --accent: #f2a93b;
+    --accent-ink: #241705;
+    --green: #3ed598;
+    --amber: #f2a93b;
+    --slate: #7b8798;
+    --red: #ef6461;
+    --radius: 12px;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body { min-height: 100vh; -webkit-font-smoothing: antialiased; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 18px 60px; }
+
+  /* header */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 22px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border); display: grid; place-items: center; }
+  .brand h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+  .brand small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--slate); }
+  .status.ok .dot { background: var(--green); }
+  .status.wait .dot { background: var(--amber); animation: pulse 1.2s infinite; }
+  .status.bad .dot { background: var(--red); }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* notice */
+  .notice { border: 1px solid var(--border); background: var(--panel); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
+  .notice b { color: var(--text); font-weight: 600; }
+  .notice.warn { border-color: #4a3a1a; background: #1a1509; color: #d8b778; }
+  [hidden] { display: none !important; }
+
+  /* composer */
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+  .composer { padding: 16px; }
+  .composer label.lbl { display: block; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  textarea#desc { width: 100%; min-height: 86px; resize: vertical; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 15px; line-height: 1.5; outline: none; }
+  textarea#desc:focus { border-color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 999px; padding: 5px 12px; font-size: 12.5px; cursor: pointer; transition: .12s; }
+  .chip:hover { color: var(--text); border-color: #36435a; }
+  .chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: rgba(242,169,59,.08); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .examples { margin: 10px 0 2px; }
+  .examples .chip { font-size: 12px; }
+  .recent { margin-top: 8px; }
+  .recent-title { font-size: 11.5px; color: var(--muted); margin-right: 4px; }
+
+  .attach { display: inline-flex; align-items: center; gap: 8px; }
+  .btn { border: 1px solid var(--border); background: var(--panel-2); color: var(--text); border-radius: 9px; padding: 8px 13px; font-size: 13px; cursor: pointer; }
+  .btn:hover { border-color: #36435a; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; padding: 10px 22px; font-size: 14px; }
+  .btn.primary:disabled { opacity: .6; cursor: progress; }
+  .thumb { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+  .x { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 6px; }
+
+  details.opts { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+  details.opts summary { cursor: pointer; font-size: 13px; color: var(--muted); user-select: none; }
+  .opt-grid { display: grid; gap: 16px; margin-top: 14px; }
+  .opt-block .lbl { margin-bottom: 7px; }
+  .opt-hint { font-size: 12px; color: var(--muted); margin-top: 7px; }
+  input[type=range] { width: min(320px, 100%); accent-color: var(--accent); }
+  .scorev { font-family: var(--mono); color: var(--text); margin-left: 8px; font-size: 13px; }
+  .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .hint { font-size: 12px; color: var(--muted); }
+
+  /* results */
+  #results { margin-top: 26px; }
+  .summary { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+  .summary h2 { font-size: 16px; margin: 0; font-weight: 600; }
+  .summary h2 span { color: var(--accent); }
+  .meta { font-size: 12.5px; color: var(--muted); }
+  .meta b { color: var(--text); font-weight: 500; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  select.sel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--muted); }
+  .count { font-family: var(--mono); opacity: .75; margin-left: 4px; }
+
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .match { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .m-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .pair { font-size: 17px; font-weight: 600; letter-spacing: .3px; }
+  .tf { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-left: 7px; border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; vertical-align: 2px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .badge { font-size: 11px; letter-spacing: .4px; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; border: 1px solid; font-weight: 600; }
+  .badge.dir { border-color: var(--border); color: var(--muted); font-weight: 500; }
+  .score { text-align: right; }
+  .score .n { font-family: var(--mono); font-size: 22px; font-weight: 600; line-height: 1; }
+  .score .l { font-size: 10.5px; color: var(--muted); margin-top: 3px; text-transform: uppercase; letter-spacing: .5px; }
+  .bar { height: 3px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; }
+  .chart { width: 100%; height: auto; display: block; background: var(--panel-2); border-radius: 8px; }
+  .detail { font-size: 13px; line-height: 1.5; color: #c4cbd6; }
+  .m-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .m-foot a { color: var(--accent); text-decoration: none; font-family: var(--sans); }
+  .m-foot a:hover { text-decoration: underline; }
+
+  .empty { text-align: center; padding: 40px 18px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+  .empty b { color: var(--text); }
+  .err { border: 1px solid #5a2a2a; background: #1c0f0f; color: #f0b3b1; border-radius: var(--radius); padding: 13px 15px; font-size: 13.5px; line-height: 1.5; margin-top: 18px; }
+  details.errs { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  details.errs summary { cursor: pointer; }
+  details.errs div { font-family: var(--mono); font-size: 11.5px; margin-top: 6px; overflow-wrap: anywhere; }
+
+  .skeleton { height: 232px; border-radius: var(--radius); border: 1px solid var(--border); background: linear-gradient(100deg, var(--panel) 30%, var(--panel-2) 50%, var(--panel) 70%); background-size: 300% 100%; animation: sh 1.4s infinite linear; }
+  @keyframes sh { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  .loading-line { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+  .loading-line b { font-family: var(--mono); color: var(--text); font-weight: 500; }
+
+  footer { margin-top: 40px; font-size: 12px; color: var(--muted); line-height: 1.6; border-top: 1px solid var(--border); padding-top: 16px; }
+  footer input { background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; width: min(340px, 100%); font-size: 12.5px; }
+  footer details { margin-bottom: 10px; }
+  footer summary { cursor: pointer; }
+
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f2a93b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="15 6 21 6 21 12"/></svg>
+      </div>
+      <h1>Setup Scanner<small>Find forex pairs forming your setup</small></h1>
+    </div>
+    <div id="status" class="status wait"><span class="dot"></span><span id="statusText">Connecting…</span></div>
+  </header>
+
+  <div id="providerNote" class="notice" hidden></div>
+
+  <section class="card composer" aria-label="Describe a setup">
+    <label class="lbl" for="desc">Your setup</label>
+    <textarea id="desc" placeholder="e.g. double bottom with price testing the neckline"></textarea>
+
+    <div class="examples chips" id="examples"></div>
+    <div class="recent chips" id="recent" hidden></div>
+
+    <div class="row" style="margin-top:14px">
+      <div class="attach">
+        <input type="file" id="file" accept="image/*" hidden>
+        <button class="btn" id="attachBtn" type="button">＋ Attach chart image</button>
+        <span id="fileInfo" class="row" hidden>
+          <img id="thumb" class="thumb" alt="">
+          <span id="fileName" class="hint"></span>
+          <button class="x" id="fileClear" type="button" aria-label="Remove image">✕</button>
+        </span>
+      </div>
+    </div>
+
+    <details class="opts" id="opts">
+      <summary>Scan options</summary>
+      <div class="opt-grid">
+        <div class="opt-block">
+          <div class="lbl">Pairs <span class="hint" id="pairCount"></span></div>
+          <div class="chips" id="pairs"></div>
+        </div>
+        <div class="opt-block">
+          <div class="lbl">Timeframes</div>
+          <div class="chips" id="tfs"></div>
+          <div class="opt-hint" id="tfHint"></div>
+        </div>
+        <div class="opt-block">
+          <div class="lbl">Minimum score <span class="scorev" id="minv">40</span></div>
+          <input type="range" id="minScore" min="0" max="90" step="5" value="40">
+          <div class="opt-hint">Lower shows weaker, earlier candidates. Higher shows only clean shapes.</div>
+        </div>
+      </div>
+    </details>
+
+    <div class="actions">
+      <span class="hint">Ctrl/⌘ + Enter to scan</span>
+      <button class="btn primary" id="scanBtn" type="button">Scan pairs</button>
+    </div>
+  </section>
+
+  <section id="results" aria-live="polite"></section>
+
+  <footer>
+    Scores show how cleanly a pair's recent price action fits the pattern's shape. They are a screening shortlist to
+    review on a chart, not trade signals or financial advice. Data freshness depends on the data provider behind your backend.
+  </footer>
+</div>
+
+<script>
+"use strict";
+const DEFAULT_API = "https://anony7mous.onrender.com";
+
+/* ---------- small helpers ---------- */
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pretty = (s) => String(s || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+const apiBase = DEFAULT_API;
+
+/* ---------- constants ---------- */
+const ALL_PAIRS = ["EUR/USD","GBP/USD","USD/JPY","AUD/USD","USD/CAD","USD/CHF","NZD/USD","EUR/GBP","EUR/JPY","GBP/JPY","AUD/JPY","EUR/AUD"];
+const TIMEFRAMES = [["15min","15m"],["1h","1h"],["4h","4h"],["1day","Daily"]];
+const TV_INTERVAL = { "15min": "15", "1h": "60", "4h": "240", "1day": "D" };
+const EXAMPLES = [
+  ["Double bottom", "double bottom with price testing the neckline"],
+  ["Double top", "double top forming near resistance"],
+  ["Bull flag", "bull flag after a sharp rally"],
+  ["Bear flag", "bear flag after a sharp drop"],
+  ["Head & shoulders", "head and shoulders with right shoulder forming"],
+  ["Ascending triangle", "ascending triangle with flat resistance"],
+  ["Resistance breakout", "price breaking above resistance after multiple touches"]
+];
+const STAGE = {
+  complete:      { label: "Confirmed",    color: "#3ed598", rank: 2 },
+  near_complete: { label: "Near trigger", color: "#f2a93b", rank: 1 },
+  forming:       { label: "Forming",      color: "#7b8798", rank: 0 }
+};
+const BULLISH = new Set(["double_bottom","bull_flag","ascending_triangle","resistance_breakout"]);
+const BEARISH = new Set(["double_top","head_and_shoulders","bear_flag","descending_triangle","support_breakdown"]);
+const LEVEL_LABEL = { neckline: "neckline", resistance: "resistance", support: "support", flag_high: "flag top", flag_low: "flag base" };
+
+/* ---------- state ---------- */
+const state = {
+  provider: null,
+  selPairs: new Set(store.get("pairs", [])),
+  selTfs: new Set(store.get("tfs", ["4h"])),
+  imageFile: null,
+  last: null,
+  stageFilter: "all",
+  sort: "best",
+  busy: false
+};
+
+/* ---------- status + server ping ---------- */
+function setStatus(kind, text) {
+  const el = $("#status");
+  el.className = "status " + kind;
+  $("#statusText").textContent = text;
+}
+
+async function pingServer() {
+  setStatus("wait", "Connecting…");
+  const slow = setTimeout(() => setStatus("wait", "Waking server… (free hosting sleeps when idle, up to ~1 min)"), 2500);
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 120000);
+    const r = await fetch(apiBase + "/health", { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const h = await r.json();
+    state.provider = h;
+    const label = h.data_provider === "oanda" ? "Live data · OANDA" : "Online · " + (h.data_provider || "data feed");
+    setStatus("ok", label);
+    applyHealth(h);
+  } catch (e) {
+    setStatus("bad", "Server unreachable");
+    const isBrave = !!(navigator.brave);
+    showError("Can't reach the scanner backend. It may still be waking up (free hosting sleeps when idle), so wait a minute and reload." +
+      (isBrave ? " You're using Brave: its Shields can block this site's data requests. Tap the lion icon next to the address bar and switch Shields off for this site, then reload." :
+                 " If it keeps failing, a browser extension, VPN or ad blocker may be blocking the request."));
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
+function applyHealth(h) {
+  // pair chips: start from stored selection, else server defaults
+  if (!state.selPairs.size) (h.default_pairs || []).forEach((p) => state.selPairs.add(p));
+  renderPairs();
+  const note = $("#providerNote");
+  if (h.data_provider === "oanda") {
+    note.hidden = true;
+  } else {
+    note.hidden = false;
+    note.className = "notice warn";
+    note.innerHTML = "<b>Free data plan in use.</b> Requests are limited to about " + esc(h.rate_limit_per_minute) +
+      " per minute and prices may be delayed. Scanning more pairs just takes longer, and results are cached for a few minutes.";
+  }
+  const hint = $("#tfHint");
+  hint.textContent = h.data_provider === "oanda" ? "" : "Each extra timeframe multiplies the data requests, so on a free plan keep this to one or two.";
+}
+
+/* ---------- composer UI ---------- */
+function renderExamples() {
+  $("#examples").innerHTML = EXAMPLES.map(([l, t], i) => `<button class="chip" type="button" data-ex="${i}">${esc(l)}</button>`).join("");
+}
+function renderPairs() {
+  $("#pairs").innerHTML = ALL_PAIRS.map((p) =>
+    `<button class="chip" type="button" data-pair="${p}" aria-pressed="${state.selPairs.has(p)}">${p}</button>`).join("");
+  $("#pairCount").textContent = "· " + state.selPairs.size + " selected";
+}
+function renderTfs() {
+  $("#tfs").innerHTML = TIMEFRAMES.map(([v, l]) =>
+    `<button class="chip" type="button" data-tf="${v}" aria-pressed="${state.selTfs.has(v)}">${l}</button>`).join("");
+}
+function renderRecent() {
+  const r = store.get("recent", []);
+  const box = $("#recent");
+  if (!r.length) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = '<span class="recent-title">Recent</span>' +
+    r.map((t, i) => `<button class="chip" type="button" data-recent="${i}">${esc(t.length > 38 ? t.slice(0, 36) + "…" : t)}</button>`).join("");
+}
+function pushRecent(t) {
+  if (!t) return;
+  let r = store.get("recent", []).filter((x) => x !== t);
+  r.unshift(t);
+  store.set("recent", r.slice(0, 5));
+  renderRecent();
+}
+
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.ex !== undefined) { $("#desc").value = EXAMPLES[+b.dataset.ex][1]; $("#desc").focus(); }
+  else if (b.dataset.recent !== undefined) { $("#desc").value = store.get("recent", [])[+b.dataset.recent]; $("#desc").focus(); }
+  else if (b.dataset.pair) {
+    const p = b.dataset.pair;
+    state.selPairs.has(p) ? state.selPairs.delete(p) : state.selPairs.add(p);
+    store.set("pairs", [...state.selPairs]); renderPairs();
+  } else if (b.dataset.tf) {
+    const t = b.dataset.tf;
+    if (state.selTfs.has(t) && state.selTfs.size === 1) return; // keep at least one
+    state.selTfs.has(t) ? state.selTfs.delete(t) : state.selTfs.add(t);
+    store.set("tfs", [...state.selTfs]); renderTfs();
+  } else if (b.dataset.stage) {
+    state.stageFilter = b.dataset.stage; renderResults();
+  }
+});
+
+$("#minScore").addEventListener("input", (e) => { $("#minv").textContent = e.target.value; store.set("minScore", +e.target.value); });
+$("#attachBtn").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (f.size > 8 * 1024 * 1024) { showError("That image is over 8 MB. Use a smaller screenshot."); e.target.value = ""; return; }
+  state.imageFile = f;
+  $("#thumb").src = URL.createObjectURL(f);
+  $("#fileName").textContent = f.name;
+  $("#fileInfo").hidden = false;
+});
+$("#fileClear").addEventListener("click", () => {
+  state.imageFile = null; $("#file").value = ""; $("#fileInfo").hidden = true;
+});
+$("#desc").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) runScan(); });
+$("#scanBtn").addEventListener("click", runScan);
+
+/* ---------- scanning ---------- */
+function showError(msg, extraErrors) {
+  const box = document.createElement("div");
+  box.className = "err";
+  box.setAttribute("role", "alert");
+  box.textContent = msg;
+  $("#results").innerHTML = "";
+  $("#results").appendChild(box);
+}
+
+function formatDetail(d) {
+  if (!d) return "";
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((x) => x.msg || JSON.stringify(x)).join("; ");
+  return JSON.stringify(d);
+}
+
+let timer = null;
+async function runScan() {
+  if (state.busy) return;
+  const description = $("#desc").value.trim();
+  if (!description && !state.imageFile) { showError("Describe a setup above, or attach a chart image."); return; }
+
+  const fd = new FormData();
+  if (description) fd.append("description", description);
+  if (state.imageFile) fd.append("image", state.imageFile);
+  if (state.selPairs.size) fd.append("pairs", [...state.selPairs].join(","));
+  fd.append("timeframes", [...state.selTfs].join(","));
+  fd.append("min_score", $("#minScore").value);
+
+  state.busy = true;
+  const btn = $("#scanBtn");
+  btn.disabled = true; btn.textContent = "Scanning…";
+  const t0 = Date.now();
+  $("#results").innerHTML =
+    `<p class="loading-line">Reading your setup and fetching live candles… <b id="elapsed">0s</b></p>
+     <div class="grid">${'<div class="skeleton"></div>'.repeat(3)}</div>`;
+  timer = setInterval(() => { const el = $("#elapsed"); if (el) el.textContent = Math.round((Date.now() - t0) / 1000) + "s"; }, 500);
+
+  try {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 170000);
+    const r = await fetch(apiBase + "/scan", { method: "POST", body: fd, signal: ctrl.signal });
+    clearTimeout(to);
+    let data = null;
+    try { data = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      showError(formatDetail(data && data.detail) || ("The server returned an error (HTTP " + r.status + ")."));
+      return;
+    }
+    pushRecent(description);
+    state.last = data;
+    state.stageFilter = "all";
+    renderResults();
+  } catch (e) {
+    showError(e.name === "AbortError"
+      ? "The scan took too long and was cancelled. On a free data plan, scanning many pairs can take over a minute. Try fewer pairs or one timeframe."
+      : "Couldn't reach the backend. If it was asleep, wait a few seconds and press Scan again.");
+  } finally {
+    clearInterval(timer);
+    state.busy = false;
+    btn.disabled = false; btn.textContent = "Scan pairs";
+  }
+}
+
+/* ---------- rendering results ---------- */
+function ageText(lastTime) {
+  if (!lastTime) return { text: "", stale: false };
+  const d = new Date(lastTime.replace(" ", "T") + "Z");
+  if (isNaN(d)) return { text: lastTime, stale: false };
+  const hrs = (Date.now() - d.getTime()) / 36e5;
+  const when = d.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  const rel = hrs < 1 ? Math.max(1, Math.round(hrs * 60)) + "m ago" : hrs < 48 ? Math.round(hrs) + "h ago" : Math.round(hrs / 24) + "d ago";
+  return { text: when + " (" + rel + ")", stale: hrs > 30 };
+}
+
+function chartSvg(m) {
+  const d = m.spark || [];
+  if (d.length < 2) return "";
+  const W = 280, H = 92, P = 5;
+  let lo = Math.min(...d), hi = Math.max(...d);
+  const range = (hi - lo) || Math.abs(hi) * 0.001 || 1;
+  const levels = Object.entries(m.levels || {}).filter(([k, v]) => typeof v === "number" && v > lo - range * 0.6 && v < hi + range * 0.6);
+  levels.forEach(([k, v]) => { lo = Math.min(lo, v); hi = Math.max(hi, v); });
+  const span = (hi - lo) || 1;
+  const x = (i) => P + i * (W - 2 * P) / (d.length - 1);
+  const y = (v) => H - P - (v - lo) / span * (H - 2 * P);
+  const color = (STAGE[m.stage] || STAGE.forming).color;
+  const pts = d.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ");
+  const area = `${x(0).toFixed(1)},${H - P} ${pts} ${x(d.length - 1).toFixed(1)},${H - P}`;
+  const lines = levels.map(([k, v]) => {
+    const yy = y(v).toFixed(1);
+    return `<line x1="${P}" x2="${W - P}" y1="${yy}" y2="${yy}" stroke="${color}" stroke-opacity=".6" stroke-dasharray="3 3"/>` +
+           `<text x="${W - P}" y="${(y(v) - 3).toFixed(1)}" text-anchor="end" font-size="8.5" fill="${color}" fill-opacity=".9">${LEVEL_LABEL[k] || k}</text>`;
+  }).join("");
+  const lx = x(d.length - 1), ly = y(d[d.length - 1]);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Recent closing prices for ${esc(m.pair)}">
+    <polygon points="${area}" fill="${color}" fill-opacity=".08"/>
+    ${lines}
+    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3" fill="${color}"/>
+  </svg>`;
+}
+
+function card(m) {
+  const st = STAGE[m.stage] || STAGE.forming;
+  const dir = BULLISH.has(m.pattern) ? "Bullish" : BEARISH.has(m.pattern) ? "Bearish" : "Neutral";
+  const sym = m.pair.replace("/", "");
+  const tv = "https://www.tradingview.com/chart/?symbol=OANDA%3A" + sym + "&interval=" + (TV_INTERVAL[m.timeframe] || "240");
+  const age = ageText(m.last_time);
+  const tfLabel = (TIMEFRAMES.find((t) => t[0] === m.timeframe) || [0, m.timeframe])[1];
+  return `<article class="card match">
+    <div class="m-top">
+      <div>
+        <div><span class="pair">${esc(m.pair)}</span><span class="tf">${esc(tfLabel)}</span></div>
+        <div class="badges">
+          <span class="badge" style="color:${st.color};border-color:${st.color}55">${st.label}</span>
+          <span class="badge dir">${dir} · ${esc(pretty(m.pattern))}</span>
+        </div>
+      </div>
+      <div class="score" title="How cleanly the recent price action fits the pattern shape">
+        <div class="n">${Math.round(m.score)}</div><div class="l">fit score</div>
+      </div>
+    </div>
+    <div class="bar"><i style="width:${Math.min(100, Math.max(2, m.score))}%;background:${st.color}"></i></div>
+    ${chartSvg(m)}
+    <div class="detail">${esc(m.detail)}</div>
+    <div class="m-foot">
+      <span title="Latest candle used">${esc(m.last_close)}${age.stale ? " · stale" : ""}</span>
+      <a href="${tv}" target="_blank" rel="noopener">Open chart ↗</a>
+    </div>
+  </article>`;
+}
+
+function renderResults() {
+  const data = state.last;
+  if (!data) return;
+  const all = data.matches || [];
+  const counts = { all: all.length, complete: 0, near_complete: 0, forming: 0 };
+  all.forEach((m) => { if (counts[m.stage] !== undefined) counts[m.stage]++; });
+
+  let list = state.stageFilter === "all" ? all.slice() : all.filter((m) => m.stage === state.stageFilter);
+  if (state.sort === "score") list.sort((a, b) => b.score - a.score);
+  else if (state.sort === "pair") list.sort((a, b) => a.pair.localeCompare(b.pair));
+  else list.sort((a, b) => (STAGE[b.stage].rank - STAGE[a.stage].rank) || (b.score - a.score));
+
+  // freshest candle across results, to be upfront about data age
+  const newest = all.map((m) => m.last_time).filter(Boolean).sort().pop();
+  const age = ageText(newest);
+
+  const tabs = [["all", "All"], ["complete", "Confirmed"], ["near_complete", "Near trigger"], ["forming", "Forming"]]
+    .map(([k, l]) => `<button class="chip" type="button" data-stage="${k}" aria-pressed="${state.stageFilter === k}">${l}<span class="count">${counts[k]}</span></button>`).join("");
+
+  let html = `<div class="summary">
+      <h2>Interpreted as <span>${esc(pretty(data.interpreted_pattern))}</span></h2>
+      <div class="meta">Scanned <b>${data.scanned}</b> of <b>${data.scanned + data.failed}</b>${data.failed ? " · <b style='color:var(--red)'>" + data.failed + " failed</b>" : ""}</div>
+    </div>`;
+  if (age.text) html += `<div class="meta" style="margin:-6px 0 14px">Latest candle: <b>${esc(age.text)}</b></div>`;
+  if (age.stale) html += `<div class="notice warn">The newest candle is over a day old, so the market is probably closed (weekend) or the data feed is delayed. Results will refresh when trading resumes.</div>`;
+
+  html += `<div class="toolbar"><div class="chips">${tabs}</div>
+      <select class="sel" id="sortSel" aria-label="Sort results">
+        <option value="best"${state.sort === "best" ? " selected" : ""}>Sort: closest to trigger</option>
+        <option value="score"${state.sort === "score" ? " selected" : ""}>Sort: highest score</option>
+        <option value="pair"${state.sort === "pair" ? " selected" : ""}>Sort: pair A–Z</option>
+      </select></div>`;
+
+  if (!list.length) {
+    html += `<div class="card empty"><b>No pairs match right now.</b><br>
+      ${data.failed ? "Some pairs failed to load, see details below. " : ""}Try lowering the minimum score in Scan options, adding timeframes, or describing a different setup.</div>`;
+  } else {
+    html += `<div class="grid">${list.map(card).join("")}</div>`;
+  }
+
+  if (data.errors && data.errors.length) {
+    html += `<details class="errs"><summary>${data.failed} pair${data.failed > 1 ? "s" : ""} couldn't be scanned</summary>${data.errors.map((e) => `<div>${esc(e)}</div>`).join("")}</details>`;
+  }
+  $("#results").innerHTML = html;
+  const sel = $("#sortSel");
+  if (sel) sel.addEventListener("change", (e) => { state.sort = e.target.value; renderResults(); });
+}
+
+/* ---------- init ---------- */
+renderExamples(); renderTfs(); renderPairs(); renderRecent();
+$("#minScore").value = store.get("minScore", 40);
+$("#minv").textContent = $("#minScore").value;
+pingServer();
+</script>
+</body>
+</html>
